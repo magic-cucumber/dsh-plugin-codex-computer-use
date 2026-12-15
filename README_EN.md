@@ -52,7 +52,7 @@ flowchart TD
 
 ## Community support
 
-- [Linux DO forum announcement](https://linux.do)
+- [Linux DO forum announcement](https://linux.do/t/topic/3368208)
 
 ## License
 
