@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "电脑操控命令",
+    "description": "注册 /computer-use <任务>，仅为当前任务加载电脑操控工具和操作指南。"
+  }
+}

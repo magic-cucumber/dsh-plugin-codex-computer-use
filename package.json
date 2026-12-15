@@ -1,0 +1,57 @@
+{
+  "name": "dsh-plugin-codex-computer-use",
+  "version": "1.0.0",
+  "private": true,
+  "description": "让 DeepSeek 使用 Codex 的 Computer Use 能力。",
+  "type": "module",
+  "exports": {
+    ".": "./connection.js",
+    "./client": "./client.js",
+    "./command": "./command.js",
+    "./command/locale/*.json": "./command/locale/*.json",
+    "./command/icon": "./command/icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "client.js",
+    "connection.js",
+    "turn-end.js",
+    "command.js",
+    "command/locale/*.json",
+    "command/icon.svg",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "skills/computer-use/SKILL.md",
+    "README_EN.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "platforms": [
+        "darwin"
+      ]
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-user-questions",
+        "@deepseek-ai/dsh-client-ui-approval"
+      ]
+    }
+  },
+  "license": "AGPL-3.0-only",
+  "os": [
+    "darwin"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/magic-cucumber/dsh-plugin-codex-computer-use.git"
+  }
+}

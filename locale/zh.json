@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "dsh-plugin-codex-computer-use",
+    "description": "让 DeepSeek 使用 Codex 的 Computer Use 能力。"
+  }
+}

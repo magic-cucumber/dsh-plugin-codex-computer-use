@@ -1,0 +1,17 @@
+- insert:
+    - id: computer-use-mcp
+      name: 'dsh-plugin-codex-computer-use'
+      config:
+        serverName: computer-use
+        command: /Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node
+        args:
+          - /Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules/@oai/cua-repl/bin/cua-repl.mjs
+        env:
+          CUA_REPL_NODE_REPL_PATH: /Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node_repl
+          CUA_REPL_ENABLED_SURFACES: computer
+          NODE_REPL_NODE_MODULE_DIRS: /Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules
+          NODE_REPL_TRUSTED_CODE_PATHS: /Applications/ChatGPT.app/Contents/Resources/cua_node/lib/node_modules
+        toolCallTimeoutMs: 300000
+        startupTimeoutMs: 60000
+    - id: computer-use-command
+      name: 'dsh-plugin-codex-computer-use/command'
