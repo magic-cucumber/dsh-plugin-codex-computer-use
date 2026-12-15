@@ -52,7 +52,7 @@ flowchart TD
 
 ## 社区支持
 
-- [Linux DO 论坛发布页](https://linux.do)
+- [Linux DO 论坛发布页](https://linux.do/t/topic/3368208)
 
 ## 许可证
 
