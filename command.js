@@ -6,7 +6,7 @@ export const inject = ['commands', 'chatgptComputerUse']
 export function apply(ctx) {
   ctx.commands.register({
     name: 'computer-use',
-    description: 'Use this Mac for one task / 仅本轮操控电脑',
+    description: 'Use this computer for one task / 仅本轮操控电脑',
     input: { hint: '<task>', attachments: true },
     async handler(invocation) {
       const task = invocation.rawInput.trim()

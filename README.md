@@ -6,13 +6,13 @@
 
 ## 简介
 
-在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 中输入 `/computer-use <任务>`，让智能体查看和操作 Mac 上的应用。插件通过 MCP 调用 macOS 版 ChatGPT 自带的 Computer Use 运行时，并在 DeepSeek Harness 中展示应用授权请求。
+在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 中输入 `/computer-use <任务>`，让智能体查看和操作本机应用（macOS 或 Windows）。插件通过 MCP 调用 ChatGPT/Codex 桌面版自带的 Computer Use 运行时，并在 DeepSeek Harness 中展示应用授权请求。
 
 普通对话不会加载电脑操控工具。只有提交任务的智能体在本轮获得工具和[操作指南](skills/computer-use/SKILL.md)。
 
 ## 安装
 
-仅支持 macOS。请先安装 DeepSeek Harness 桌面版和 [ChatGPT](https://openai.com/chatgpt/desktop/)，将 ChatGPT 放在 `/Applications/ChatGPT.app`。启动一次 DeepSeek Harness，初始化 desktop profile。
+支持 macOS 和 Windows 11。macOS 请先安装 DeepSeek Harness 桌面版和 [ChatGPT](https://openai.com/chatgpt/desktop/)，将 ChatGPT 放在 `/Applications/ChatGPT.app`。启动一次 DeepSeek Harness，初始化 desktop profile。
 
 在终端执行以下命令，从 GitHub 安装 1.0 版。
 
@@ -21,6 +21,18 @@
 ```
 
 重启 DeepSeek Harness，在「插件」中确认插件和「电脑操控命令」组件均已启用。
+
+### Windows 11
+
+需要已安装并登录 ChatGPT / Codex 桌面版（提供 `cua_node` 运行时）以及 DeepSeek Harness 桌面版 0.3.x。通过「应用 → 管理 dsh 命令…」安装内置 `dsh` 命令；先启动一次 Desktop 初始化 desktop profile 并完全退出，再在 PowerShell 中执行：
+
+```powershell
+dsh plugin --profile desktop add "git+https://github.com/magic-cucumber/dsh-plugin-codex-computer-use.git"
+```
+
+插件会自动查找 Codex 自带的 `cua_node`，无需修改路径；也可以用配置项 `windowsRuntime` 或环境变量 `DSH_CODEX_CUA_NODE` 指定 `cua_node` 目录。
+
+Windows 上电脑操控是前台独占的：运行期间会接管鼠标键盘，不能操作终端、ChatGPT/Codex 自身或以管理员权限运行的应用，锁屏或 UAC 提示会阻塞操作。没有菜单栏的 **Stop Using**：运行中可按物理 **Esc** 停止；长期授权在 ChatGPT/Codex 的 **Computer use** 设置或 `~/.codex/config.toml` 的 `[computer_use.windows]` 中管理。如果同时启用了 DSH 内置的「自动电脑操作」，建议在插件页关闭它，避免工具冲突。
 
 ## 快速开始
 

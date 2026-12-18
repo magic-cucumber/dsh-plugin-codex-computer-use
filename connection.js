@@ -6,10 +6,12 @@
  * each request to DeepSeek Harness's user-question UI as an approval card.
  */
 // import { notifyMacTurnEnd } from './turn-end.js'
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { homedir } from 'node:os'
+import { dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const name = 'computer-use-connection'
@@ -169,9 +171,135 @@ function childEnvironment(extra) {
   for (const [key, value] of Object.entries(process.env)) {
     if (value === undefined) continue
     if (key.startsWith('DSH_') || /KEY|PASSWORD|SECRET|TOKEN/i.test(key)) continue
+    // Runtime-owned variables come from config.env/resolveWindowsLaunch, never from the ambient shell.
+    if (/^(?:SKY_CUA_NATIVE_PIPE|CUA_REPL_|NODE_REPL_)/i.test(key)) continue
     env[key] = value
   }
   return { ...env, ...extra }
+}
+
+/** Candidate cua_node directories bundled with the Windows ChatGPT/Codex app, newest first. */
+function windowsCuaNodeCandidates(explicit) {
+  const home = process.env.USERPROFILE || homedir()
+  const candidates = []
+  const push = (dir) => { if (typeof dir === 'string' && dir.trim() !== '') candidates.push(dir.trim()) }
+  push(explicit)
+  push(process.env.DSH_CODEX_CUA_NODE)
+  const codexHome = process.env.CODEX_HOME || join(home, '.codex')
+  // 1. Paths the Codex app recorded in its cached unified-computer-use plugin.
+  try {
+    const root = join(codexHome, 'plugins', 'cache', 'openai-bundled', 'unified-computer-use')
+    for (const version of readdirSync(root).sort().reverse()) {
+      try {
+        const mcp = JSON.parse(readFileSync(join(root, version, '.mcp.json'), 'utf8'))
+        const env = mcp?.mcpServers?.cua_repl?.env ?? {}
+        for (const key of ['NODE_REPL_NODE_MODULE_DIRS', 'NODE_REPL_NODE_PATH']) {
+          const value = typeof env[key] === 'string' ? env[key] : ''
+          if (value === '') continue
+          // <cua_node>\bin\node_modules or <cua_node>\bin\node.exe -> <cua_node>
+          push(dirname(dirname(value)))
+        }
+      } catch {}
+    }
+  } catch {}
+  // 2. Installed MSIX package location.
+  try {
+    const output = execFileSync('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-Command',
+      '(Get-AppxPackage -Name OpenAI.Codex | Sort-Object Version -Descending | Select-Object -First 1).InstallLocation',
+    ], { encoding: 'utf8', timeout: 15_000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] })
+    const location = output.split(/\r?\n/).map(line => line.trim()).filter(Boolean).pop()
+    if (location !== undefined) push(join(location, 'app', 'resources', 'cua_node'))
+  } catch {}
+  // 3. Runtime versions downloaded under %LOCALAPPDATA%\OpenAI\Codex\runtimes.
+  try {
+    const runtimes = join(process.env.LOCALAPPDATA || join(home, 'AppData', 'Local'), 'OpenAI', 'Codex', 'runtimes', 'cua_node')
+    const versions = readdirSync(runtimes)
+      .map(name => ({ name, mtime: statSync(join(runtimes, name)).mtimeMs }))
+      .sort((a, b) => b.mtime - a.mtime)
+    for (const { name } of versions) push(join(runtimes, name))
+  } catch {}
+  return [...new Set(candidates.map(dir => resolve(dir)))]
+}
+
+function isWindowsCuaNode(dir) {
+  return existsSync(join(dir, 'bin', 'node.exe'))
+    && existsSync(join(dir, 'bin', 'node_repl.exe'))
+    && existsSync(join(dir, 'bin', 'node_modules', '@oai', 'cua-repl', 'bin', 'cua-repl.mjs'))
+}
+
+/** Build the standalone (non-Electron-pipe) launch for the Codex Windows computer-use MCP server. */
+async function resolveWindowsLaunch(config) {
+  const explicit = typeof config.windowsRuntime === 'string' && config.windowsRuntime !== 'auto'
+    ? config.windowsRuntime
+    : undefined
+  const dir = windowsCuaNodeCandidates(explicit).find(isWindowsCuaNode)
+  if (dir === undefined) {
+    throw new Error(
+      'computer-use: cannot find the Codex Windows computer-use runtime (cua_node). '
+      + 'Install or update the ChatGPT/Codex desktop app, or set config.windowsRuntime / DSH_CODEX_CUA_NODE to its cua_node directory.',
+    )
+  }
+  const bin = join(dir, 'bin')
+  const cuaReplDir = join(bin, 'node_modules', '@oai', 'cua-repl')
+  const env = {
+    CUA_REPL_ENABLED_SURFACES: 'computer',
+    NODE_REPL_NODE_MODULE_DIRS: join(bin, 'node_modules'),
+    NODE_REPL_TRUSTED_CODE_PATHS: join(bin, 'node_modules'),
+    NODE_REPL_NODE_PATH: join(bin, 'node.exe'),
+  }
+  // Start node_repl with --disable-sandbox: with CODEX_CLI_PATH set for the Sky helper, node_repl
+  // would otherwise run the JS kernel inside the Codex Windows sandbox, which blocks the helper's
+  // own `codex app-server` child process.
+  const codexExe = resolve(dir, '..', 'codex.exe')
+  if (existsSync(codexExe)) env.CODEX_CLI_PATH = codexExe
+  const codexHome = process.env.CODEX_HOME || join(homedir(), '.codex')
+  if (existsSync(codexHome)) env.CODEX_HOME = codexHome
+  // Reuse cua-repl's own launch-environment builder for the tool instructions and trusted services.
+  try {
+    const environmentModule = join(cuaReplDir, 'dist', 'lib', 'js', 'oai_js_cua_repl', 'src', 'environment.js')
+    const { create_launch_environment: createLaunchEnvironment } = await import(pathToFileURL(environmentModule).href)
+    const instructionsDirectory = pathToFileURL(join(cuaReplDir, 'instructions') + sep).href
+    const built = createLaunchEnvironment({
+      env: { ...process.env, ...env },
+      instructions_directory: instructionsDirectory,
+      platform: process.platform,
+    })
+    for (const key of [
+      'CUA_REPL_ENABLED_SURFACES',
+      'NODE_REPL_UNTRUSTED_ENV_ALLOWLIST',
+      'NODE_REPL_TRUSTED_SERVICES',
+      'NODE_REPL_JS_BANNER',
+      'NODE_REPL_TOOL_OVERRIDES',
+    ]) {
+      if (typeof built[key] === 'string') env[key] = built[key]
+    }
+  } catch {
+    env.NODE_REPL_JS_BANNER = 'await import("@oai/cua/tinyskyAlt");'
+    env.NODE_REPL_TRUSTED_SERVICES = JSON.stringify({ sky: '@oai/sky/service' })
+    env.NODE_REPL_UNTRUSTED_ENV_ALLOWLIST = 'CUA_REPL_ENABLED_SURFACES,CUA_REPL_BROWSER_ENV,CUA_REPL_CONFIRMATION_POLICY_CONFIG'
+  }
+  return {
+    command: join(bin, 'node_repl.exe'),
+    args: ['--disable-sandbox'],
+    // Resolved Windows runtime variables win over the macOS defaults shipped in cordis.patch.yml.
+    env: { ...(isRecord(config.env) ? config.env : {}), ...env },
+    cwd: nonEmptyString(config.cwd),
+    runtimeDir: dir,
+  }
+}
+
+/** Resolve the MCP server launch command for the current platform. */
+async function resolveLaunch(config) {
+  if (process.platform === 'win32' && config?.windowsRuntime !== false) {
+    return await resolveWindowsLaunch(config)
+  }
+  return {
+    command: config?.command,
+    args: Array.isArray(config?.args) ? config.args.map(String) : [],
+    env: isRecord(config?.env) ? config.env : {},
+    cwd: nonEmptyString(config?.cwd),
+  }
 }
 
 /** Metadata letting ChatGPT's runtime correlate a call with its session and tool call. */
@@ -300,18 +428,18 @@ async function connect(ctx, config, runtime, agent, turnId, task, lifetime) {
   if (!/^[A-Za-z0-9_-]{1,32}$/u.test(serverName)) {
     throw new Error(`computer-use: invalid serverName ${JSON.stringify(serverName)}`)
   }
-  if (typeof config?.command !== 'string' || config.command === '') {
+  const launch = await resolveLaunch(config)
+  const { command, args, env, cwd } = launch
+  if (typeof command !== 'string' || command === '') {
     throw new Error('computer-use: config.command must name the ChatGPT runtime node executable')
   }
-  const args = Array.isArray(config.args) ? config.args.map(String) : []
-  const env = isRecord(config.env) ? config.env : {}
+  if (launch.runtimeDir !== undefined) ctx.logger.info?.(`computer-use: using Codex runtime at ${launch.runtimeDir}`)
   const toolCallTimeoutMs = Number.isFinite(config.toolCallTimeoutMs) && config.toolCallTimeoutMs > 0
     ? config.toolCallTimeoutMs
     : 300_000
   const startupTimeoutMs = Number.isFinite(config.startupTimeoutMs) && config.startupTimeoutMs > 0
     ? config.startupTimeoutMs
     : 60_000
-  const cwd = nonEmptyString(config.cwd)
   const client = new runtime.Client(
     { name: 'dsh-computer-use', version: '1.0.0' },
     { capabilities: { elicitation: {} } },
@@ -418,7 +546,7 @@ async function connect(ctx, config, runtime, agent, turnId, task, lifetime) {
   }
 
   const transport = new runtime.StdioClientTransport({
-    command: config.command,
+    command,
     args,
     env: childEnvironment(env),
     ...(cwd === undefined ? {} : { cwd }),

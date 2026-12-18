@@ -6,13 +6,13 @@ Use Codex Computer Use in DeepSeek.
 
 ## Introduction
 
-Enter `/computer-use <task>` in [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) to let the agent inspect and operate Mac apps. The plugin connects to the Computer Use runtime bundled with ChatGPT for macOS through MCP. App approval requests appear in DeepSeek Harness.
+Enter `/computer-use <task>` in [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) to let the agent inspect and operate local apps (macOS or Windows). The plugin connects to the Computer Use runtime bundled with the ChatGPT/Codex desktop app through MCP. App approval requests appear in DeepSeek Harness.
 
 Only the agent that received the command gets the tools and [operating guide](skills/computer-use/SKILL.md) for that turn. Regular chats leave the tools unloaded.
 
 ## Installation
 
-Requires macOS. Install DeepSeek Harness Desktop and [ChatGPT](https://openai.com/chatgpt/desktop/). Place ChatGPT at `/Applications/ChatGPT.app`. Launch DeepSeek Harness once to initialize the desktop profile.
+Supports macOS and Windows 11. On macOS, install DeepSeek Harness Desktop and [ChatGPT](https://openai.com/chatgpt/desktop/). Place ChatGPT at `/Applications/ChatGPT.app`. Launch DeepSeek Harness once to initialize the desktop profile.
 
 Run this command in Terminal to install version 1.0 from GitHub.
 
@@ -21,6 +21,18 @@ Run this command in Terminal to install version 1.0 from GitHub.
 ```
 
 Restart DeepSeek Harness. Under **Plugins**, check that both the plugin and its **Computer use command** component are enabled.
+
+### Windows 11
+
+Requires the ChatGPT / Codex desktop app installed and signed in (it bundles the `cua_node` runtime) and DeepSeek Harness Desktop 0.3.x. Install the built-in `dsh` command from **App → Manage dsh command…**; launch Desktop once to initialize the desktop profile, quit it completely, then run in PowerShell:
+
+```powershell
+dsh plugin --profile desktop add "git+https://github.com/magic-cucumber/dsh-plugin-codex-computer-use.git"
+```
+
+The plugin locates Codex's bundled `cua_node` automatically. Set the `windowsRuntime` config option or the `DSH_CODEX_CUA_NODE` environment variable to override the directory.
+
+On Windows, Computer Use is foreground-only: it takes over pointer and keyboard while a task runs, cannot automate terminal apps, ChatGPT/Codex itself, or elevated apps, and is blocked by the lock screen or UAC prompts. There is no menu-bar **Stop Using**: press the physical **Esc** key to stop a running task, and manage persistent grants in ChatGPT/Codex **Computer use** settings or `[computer_use.windows]` in `~/.codex/config.toml`. If DSH's built-in Computer Use is also enabled, turn it off under Plugins to avoid conflicting tools.
 
 ## Quick start
 

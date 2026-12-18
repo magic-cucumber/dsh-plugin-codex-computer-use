@@ -32,7 +32,8 @@
     "bundle": {
       "patch": "./cordis.patch.yml",
       "platforms": [
-        "darwin"
+        "darwin",
+        "win32"
       ]
     },
     "client": {
@@ -48,7 +49,8 @@
   },
   "license": "AGPL-3.0-only",
   "os": [
-    "darwin"
+    "darwin",
+    "win32"
   ],
   "repository": {
     "type": "git",
