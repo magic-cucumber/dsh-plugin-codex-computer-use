@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-codex-computer-use",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "让 DeepSeek 使用 Codex 的 Computer Use 能力。",
   "type": "module",

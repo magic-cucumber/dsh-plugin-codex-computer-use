@@ -441,7 +441,7 @@ async function connect(ctx, config, runtime, agent, turnId, task, lifetime) {
     ? config.startupTimeoutMs
     : 60_000
   const client = new runtime.Client(
-    { name: 'dsh-computer-use', version: '1.0.0' },
+    { name: 'dsh-computer-use', version: '1.1.0' },
     { capabilities: { elicitation: {} } },
   )
   let activeCall
